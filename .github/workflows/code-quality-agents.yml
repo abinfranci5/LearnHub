@@ -7,6 +7,7 @@ on:
 permissions:
   contents: read
   pull-requests: write
+  id-token: write
 
 concurrency:
   group: code-quality-${{ github.event.pull_request.number }}
@@ -32,7 +33,7 @@ jobs:
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           allowed_tools: "Bash"
-          prompt: |
+          direct_prompt: |
             You are orchestrating three specialist code-review agents on PR #${{ github.event.pull_request.number }}.
             The diff is at /tmp/pr_diff.txt.
 

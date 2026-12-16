@@ -8,6 +8,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  id-token: write
 
 concurrency:
   group: trello-auto-fix
@@ -42,6 +43,10 @@ jobs:
     needs: fetch-cards
     if: needs.fetch-cards.outputs.has_cards == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write
     strategy:
       matrix:
         card_id: ${{ fromJson(needs.fetch-cards.outputs.card_ids) }}
@@ -87,7 +92,7 @@ jobs:
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           allowed_tools: "Bash"
-          prompt: |
+          direct_prompt: |
             You are a developer fixing a task from the LearnHouse Trello board.
 
             Task title: $(cat /tmp/card_name.txt)
@@ -99,7 +104,7 @@ jobs:
             2. Make the minimum code changes to address the task
             3. Run: git add -A && git commit -m "fix: $(cat /tmp/card_name.txt)"
             4. Run: git push origin fix/trello-${{ matrix.card_id }}
-            5. Run: gh pr create --title "fix: $(cat /tmp/card_name.txt)" --body "## Trello Task\n\n**$(cat /tmp/card_name.txt)**\n\n$(cat /tmp/card_desc.txt)\n\n---\n*Auto-fixed by LearnHouse Bot | Trello: ${{ matrix.card_id }}*" --base dev
+            5. Run: gh pr create --title "fix: $(cat /tmp/card_name.txt)" --body "## Trello Task\n\n**$(cat /tmp/card_name.txt)**\n\n$(cat /tmp/card_desc.txt)\n\n---\n*Auto-fixed by LearnHouse Bot | Trello: ${{ matrix.card_id }}*" --base main
 
             If the task is unclear, still create the PR with a note about what was attempted.
         env:
