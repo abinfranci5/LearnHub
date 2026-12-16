@@ -91,6 +91,7 @@ jobs:
         uses: anthropics/claude-code-action@beta
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          mode: agent
           allowed_tools: "Bash"
           direct_prompt: |
             You are a developer fixing a task from the LearnHouse Trello board.
