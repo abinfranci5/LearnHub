@@ -88,6 +88,21 @@ Podcasts, certificates on completion, learning paths, communities, collections, 
 | 🌍 **Languages** | Interface in 22 languages |
 | 🔌 **Integrations** | REST API, API tokens, webhooks and an MCP server |
 
+## 🎯 First useful release
+
+**Problem:** teaching online usually means stitching together an editor, a quiz tool, a video host and a site builder.
+
+**Who it serves:** educators, academies and teams who want to author, deliver and assess courses on infrastructure they control.
+
+**What the first usable version must do:**
+
+- Let an admin set up an instance with one command and create an organization
+- Let authors build a course (chapters and lessons) in the block editor
+- Let learners sign up, take lessons and track their progress
+- Let authors check understanding with quizzes and assignments
+
+Anything beyond this (AI, communities, podcasts, payments, integrations) is later scope and should be tracked as separate issues, not added to the first release.
+
 ## 🏢 Enterprise
 
 Everything above is open source and free forever. Teams that sell courses, train staff or plug into a school's systems can add the Enterprise features on top:
