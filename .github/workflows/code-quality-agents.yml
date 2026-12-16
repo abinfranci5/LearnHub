@@ -3,7 +3,7 @@ name: Code Quality Agents
 # Triggers on every PR. Claude Code reviews the diff as three specialist
 # agents (quality, security, performance) and posts a combined comment.
 # This is a warning-only check — it never blocks merging.
-# Auth: uses your Claude Code subscription via CLAUDE_ACCESS_TOKEN secret.
+# Auth: uses ANTHROPIC_API_KEY secret.
 
 on:
   pull_request:
@@ -36,7 +36,7 @@ jobs:
       - name: Run Code Quality Agents
         uses: anthropics/claude-code-action@beta
         with:
-          claude_access_token: ${{ secrets.CLAUDE_ACCESS_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           allowed_tools: "Bash"
           prompt: |
             You are orchestrating three specialist code-review agents on PR #${{ github.event.pull_request.number }}.
