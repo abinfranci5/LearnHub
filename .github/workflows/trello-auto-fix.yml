@@ -1,6 +1,5 @@
 name: Trello Auto-Fix Pipeline
 
-# Trigger manually from GitHub UI, or on a schedule (every Monday 9am UTC)
 on:
   workflow_dispatch:
   schedule:
@@ -12,12 +11,11 @@ permissions:
 
 concurrency:
   group: trello-auto-fix
-  cancel-in-progress: false   # never cancel mid-fix
+  cancel-in-progress: false
 
 jobs:
-  # ─── Job 1: Fetch card IDs from the To Do list ───────────────────────────
   fetch-cards:
-    name: "📋 Fetch Trello Cards"
+    name: "Fetch Trello Cards"
     runs-on: ubuntu-latest
     outputs:
       card_ids: ${{ steps.get-cards.outputs.card_ids }}
@@ -29,9 +27,7 @@ jobs:
           CARDS=$(curl -sf \
             "https://api.trello.com/1/lists/${{ secrets.TRELLO_LIST_ID }}/cards?key=${{ secrets.TRELLO_API_KEY }}&token=${{ secrets.TRELLO_TOKEN }}&fields=id" \
             | jq -c '[.[].id]')
-
           echo "card_ids=$CARDS" >> $GITHUB_OUTPUT
-
           if [ "$CARDS" = "[]" ] || [ -z "$CARDS" ]; then
             echo "has_cards=false" >> $GITHUB_OUTPUT
             echo "No cards found in the To Do list."
@@ -41,39 +37,32 @@ jobs:
             echo "Found $COUNT card(s) to process."
           fi
 
-  # ─── Job 2: One parallel job per card ────────────────────────────────────
   fix-card:
-    name: "🔧 Fix: ${{ matrix.card_id }}"
+    name: "Fix card ${{ matrix.card_id }}"
     needs: fetch-cards
     if: needs.fetch-cards.outputs.has_cards == 'true'
     runs-on: ubuntu-latest
     strategy:
       matrix:
         card_id: ${{ fromJson(needs.fetch-cards.outputs.card_ids) }}
-      max-parallel: 1    # one at a time to avoid git conflicts
-      fail-fast: false   # keep processing other cards even if one fails
-
+      max-parallel: 1
+      fail-fast: false
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Fetch card details from Trello
+      - name: Fetch card details
         id: card
         run: |
           CARD=$(curl -sf \
             "https://api.trello.com/1/cards/${{ matrix.card_id }}?key=${{ secrets.TRELLO_API_KEY }}&token=${{ secrets.TRELLO_TOKEN }}&fields=name,desc")
-
           NAME=$(echo "$CARD" | jq -r '.name')
           DESC=$(echo "$CARD" | jq -r '.desc // "No description provided."')
-
-          # Write to files so multiline content is safe for Claude
           echo "$NAME" > /tmp/card_name.txt
           echo "$DESC" > /tmp/card_desc.txt
-
           echo "name=$NAME" >> $GITHUB_OUTPUT
-          echo "Card: $NAME"
 
       - name: Check if branch already exists
         id: branch-check
@@ -81,12 +70,11 @@ jobs:
           BRANCH="fix/trello-${{ matrix.card_id }}"
           if git ls-remote --heads origin "$BRANCH" | grep -q "$BRANCH"; then
             echo "exists=true" >> $GITHUB_OUTPUT
-            echo "Branch $BRANCH already exists — skipping."
           else
             echo "exists=false" >> $GITHUB_OUTPUT
           fi
 
-      - name: Setup git identity
+      - name: Setup git and create branch
         if: steps.branch-check.outputs.exists == 'false'
         run: |
           git config user.email "bot@learnhouse.app"
@@ -100,51 +88,26 @@ jobs:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           allowed_tools: "Bash"
           prompt: |
-            You are a developer working on the LearnHouse codebase — an open-source learning platform.
-            Your job is to fix a task from the team's Trello board.
+            You are a developer fixing a task from the LearnHouse Trello board.
 
-            ─── TASK ────────────────────────────────────────────────────────
-            Title:       $(cat /tmp/card_name.txt)
-            Description: $(cat /tmp/card_desc.txt)
-            Branch:      fix/trello-${{ matrix.card_id }}
-            ─────────────────────────────────────────────────────────────────
+            Task title: $(cat /tmp/card_name.txt)
+            Task description: $(cat /tmp/card_desc.txt)
+            Branch: fix/trello-${{ matrix.card_id }}
 
-            Follow these steps exactly:
+            Steps:
+            1. Read the task and explore the codebase (apps/api/src/, apps/web/src/, apps/collab/src/)
+            2. Make the minimum code changes to address the task
+            3. Run: git add -A && git commit -m "fix: $(cat /tmp/card_name.txt)"
+            4. Run: git push origin fix/trello-${{ matrix.card_id }}
+            5. Run: gh pr create --title "fix: $(cat /tmp/card_name.txt)" --body "## Trello Task\n\n**$(cat /tmp/card_name.txt)**\n\n$(cat /tmp/card_desc.txt)\n\n---\n*Auto-fixed by LearnHouse Bot | Trello: ${{ matrix.card_id }}*" --base dev
 
-            1. Read the task title and description carefully.
-            2. Explore the codebase to find the relevant files:
-               - API: apps/api/src/
-               - Web: apps/web/src/
-               - Collab: apps/collab/src/
-            3. Make the minimum code changes necessary to address the task.
-               Do not refactor unrelated code.
-            4. Run:
-               git add -A
-               git commit -m "fix: $(cat /tmp/card_name.txt)"
-            5. Run:
-               git push origin fix/trello-${{ matrix.card_id }}
-            6. Create a pull request:
-               gh pr create \
-                 --title "fix: $(cat /tmp/card_name.txt)" \
-                 --body "## Trello Task
-
-            **$(cat /tmp/card_name.txt)**
-
-            $(cat /tmp/card_desc.txt)
-
-            ---
-            *Auto-fixed by LearnHouse Bot | Trello card: ${{ matrix.card_id }}*" \
-                 --base dev
-
-            If the task is unclear, still create the PR — add a note in the
-            PR body explaining what was attempted and what may need manual review.
+            If the task is unclear, still create the PR with a note about what was attempted.
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Move card to "In Review" on Trello
+      - name: Move card to In Review
         if: steps.branch-check.outputs.exists == 'false' && success()
         run: |
-          # Move card to the "In Review" list (configure TRELLO_IN_REVIEW_LIST_ID secret to enable)
           if [ -n "${{ secrets.TRELLO_IN_REVIEW_LIST_ID }}" ]; then
             curl -sf -X PUT \
               "https://api.trello.com/1/cards/${{ matrix.card_id }}?key=${{ secrets.TRELLO_API_KEY }}&token=${{ secrets.TRELLO_TOKEN }}&idList=${{ secrets.TRELLO_IN_REVIEW_LIST_ID }}" \

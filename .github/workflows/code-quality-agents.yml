@@ -1,10 +1,5 @@
 name: Code Quality Agents
 
-# Triggers on every PR. Claude Code reviews the diff as three specialist
-# agents (quality, security, performance) and posts a combined comment.
-# This is a warning-only check — it never blocks merging.
-# Auth: uses ANTHROPIC_API_KEY secret.
-
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -13,17 +8,16 @@ permissions:
   contents: read
   pull-requests: write
 
-# Cancel any in-progress run for the same PR when a new commit is pushed.
 concurrency:
   group: code-quality-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
   review:
-    name: "🤖 Code Review Agents"
+    name: "Code Review Agents"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
@@ -42,80 +36,42 @@ jobs:
             You are orchestrating three specialist code-review agents on PR #${{ github.event.pull_request.number }}.
             The diff is at /tmp/pr_diff.txt.
 
-            First, read the diff:
-              cat /tmp/pr_diff.txt
+            First read the diff: cat /tmp/pr_diff.txt
 
-            Then review it through the lens of each agent below.
-            Think through each agent's findings carefully before writing the comment.
+            Review through the lens of each agent:
 
-            ─────────────────────────────────────────
-            🔍 AGENT 1 — Code Quality
-            ─────────────────────────────────────────
-            Find issues with:
-            • High cyclomatic complexity / deeply nested logic
-            • Poor or misleading naming (vars, functions, classes)
-            • Duplicated logic (DRY violations)
-            • Missing or swallowed error handling
-            • Unused imports, variables, dead code
-            • Functions doing too many things (SRP violations)
-            • Hard-coded magic values that should be constants
+            AGENT 1 - Code Quality:
+            - High cyclomatic complexity / deeply nested logic
+            - Poor naming, duplicated logic, missing error handling
+            - Unused imports, dead code, SRP violations, magic values
 
-            ─────────────────────────────────────────
-            🔒 AGENT 2 — Security
-            ─────────────────────────────────────────
-            Find issues with:
-            • SQL / NoSQL / command injection risks
-            • XSS or HTML injection vectors
-            • Hardcoded secrets, API keys, tokens, passwords
-            • Broken or missing auth/authz checks
-            • Path traversal risks
-            • Sensitive data exposed in logs or API responses
-            • OWASP Top 10 violations
+            AGENT 2 - Security:
+            - SQL/NoSQL/command injection, XSS, hardcoded secrets
+            - Missing auth/authz checks, path traversal, OWASP Top 10
 
-            ─────────────────────────────────────────
-            ⚡ AGENT 3 — Performance & Optimisation
-            ─────────────────────────────────────────
-            Find issues with:
-            • N+1 database query patterns
-            • Missing indexes for new query patterns
-            • O(n²) algorithms where O(n) exists
-            • Unnecessary React re-renders (missing memo / deps)
-            • Large imports that bloat the JS bundle
-            • Blocking I/O inside async functions
-            • Missing caching for expensive repeated work
+            AGENT 3 - Performance:
+            - N+1 queries, missing indexes, O(n^2) algorithms
+            - Unnecessary re-renders, large bundle imports, blocking I/O
 
-            ─────────────────────────────────────────
-            POSTING THE COMMENT
-            ─────────────────────────────────────────
-            After your analysis, post exactly ONE PR comment using:
+            After analysis, post ONE PR comment:
               gh pr comment ${{ github.event.pull_request.number }} --repo ${{ github.repository }} --body "..."
 
-            Format the comment body as:
+            Format:
+            ## Code Review Agents
 
-            ## 🤖 Code Review Agents
+            **{total} finding(s)**
 
-            **{total} finding(s):** &nbsp; 🔴 {critical} critical &nbsp;·&nbsp; 🟡 {warnings} warnings &nbsp;·&nbsp; 🟢 {suggestions} suggestions
+            > Automated review - warn only, never blocks merging.
 
-            > ℹ️ Automated review — fix findings or merge as-is, your call.
+            ### Code Quality
+            {findings or "No issues found."}
 
-            ### 🔍 Code Quality
-            {findings or "✅ No issues found."}
+            ### Security
+            {findings or "No issues found."}
 
-            ### 🔒 Security
-            {findings or "✅ No issues found."}
+            ### Performance
+            {findings or "No issues found."}
 
-            ### ⚡ Performance & Optimisation
-            {findings or "✅ No issues found."}
-
-            ---
-            *LearnHouse Code Quality Agents*
-
-            For each finding write:
-            **🔴/🟡/🟢 One-line issue title** — `path/to/file.py:42`
-            > Short explanation and what to do instead (2–3 sentences).
-
-            Before posting, check if a comment starting with "## 🤖 Code Review Agents"
-            already exists on this PR. If yes, edit it instead:
-              gh pr comment {id} --repo ${{ github.repository }} --edit --body "..."
+            For each finding: **title** - `file.py:line` then a 2-3 sentence explanation.
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
